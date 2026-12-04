@@ -30,7 +30,10 @@ class SpeechBody(BaseModel):
 def create_app(store: SessionStore | None = None, deps_factory=None) -> FastAPI:
     session_store = store or store_from_env()
     service = TurnService(session_store, deps_factory)
-    app = FastAPI(title="Northstar Support")
+    app = FastAPI(
+        title="Northstar Support",
+        telemetry={"tracing": False, "metrics": False, "logs": False},
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_origins(),
