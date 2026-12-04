@@ -38,6 +38,10 @@ def create_app(store: SessionStore | None = None, deps_factory=None) -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.get("/")
+    def root() -> dict[str, str]:
+        return {"status": "ok", "health": "/health"}
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
