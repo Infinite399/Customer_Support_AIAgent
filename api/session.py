@@ -144,13 +144,25 @@ class PostgresSessionStore:
 
 
 def store_from_env() -> SessionStore:
-    """Use Postgres when DATABASE_URL is set and reachable. Otherwise keep sessions in memory."""
+    """Use Postgres when DATABASE_URL is set and reachable. Otherwise keep sessions in memory.
+
+    The connect attempt is capped so a slow database cannot stop the process from
+    opening its port. Railway treats a process that never listens as a failed deploy.
+    """
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         return MemorySessionStore()
-    try:
+    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import TimeoutError as FutureTimeout
+
+    def connect() -> PostgresSessionStore:
         store = PostgresSessionStore(url)
         store.ensure_schema()
-    except Exception:
+        return store
+
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            return pool.submit(connect).result(timeout=5)
+    except (Exception, FutureTimeout) as exc:
+        print(f"NORTHSTAR_DB=memory reason={exc.__class__.__name__}", flush=True)
         return MemorySessionStore()
-    return store
