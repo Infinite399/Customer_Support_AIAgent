@@ -12,7 +12,7 @@
  * await sendTurn(sessionId, "Can I add seats on Pro?", "chat");
  */
 
-const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 export type StepEvent = { type: "step"; name: string; label: string; status: string };
 export type TokenEvent = { type: "token"; text: string };

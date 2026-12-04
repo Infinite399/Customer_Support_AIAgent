@@ -71,6 +71,9 @@ export function ChatApp() {
   const packetRef = useRef<Record<string, unknown> | null>(null);
   const sessionRef = useRef<string | null>(null);
   const ignoreRef = useRef(false);
+  const acceptStreamRef = useRef(true);
+  const pollRef = useRef<number | null>(null);
+  const savedRepliesRef = useRef(0);
 
   useEffect(() => {
     sessionRef.current = sessionId;
@@ -111,7 +114,8 @@ export function ChatApp() {
         const loaded = existing ?? (await loadSession(id));
         if (cancelled) return;
         const history = toMessages(loaded?.messages ?? []);
-        skipRef.current = history.filter((message) => message.role === "assistant").length;
+        savedRepliesRef.current = history.filter((message) => message.role === "assistant").length;
+        skipRef.current = savedRepliesRef.current;
         setSession(loaded);
         setMessages(history);
         setSessionId(id);
@@ -136,16 +140,19 @@ export function ChatApp() {
         return;
       }
       if (event.type === "step") {
+        if (!acceptStreamRef.current) return;
         setMessages((current) => updateAssistant(current, (message) => ({
           ...message,
           steps: upsertStep(message.steps, event),
         })));
       } else if (event.type === "tool") {
+        if (!acceptStreamRef.current) return;
         setMessages((current) => updateAssistant(current, (message) => ({
           ...message,
           tools: upsertTool(message.tools, event),
         })));
       } else if (event.type === "token") {
+        if (!acceptStreamRef.current) return;
         if (voiceOnRef.current && !muteRef.current) voiceRef.current?.push(event.text);
         setMessages((current) => updateAssistant(current, (message) => ({
           ...message,
@@ -227,6 +234,7 @@ export function ChatApp() {
     setBusy(false);
     setMessages([]);
     setTraces([]);
+    savedRepliesRef.current = 0;
     setSession(null);
     packetRef.current = null;
     skipRef.current = 0;
@@ -262,6 +270,9 @@ export function ChatApp() {
         return;
       }
     }
+    if (pollRef.current != null) window.clearInterval(pollRef.current);
+    const repliesBefore = savedRepliesRef.current;
+    acceptStreamRef.current = true;
     setDraft("");
     setBusy(true);
     setBanner(null);
@@ -272,7 +283,44 @@ export function ChatApp() {
     ]);
     try {
       await sendTurn(id, trimmed, channel);
+      let polls = 0;
+      pollRef.current = window.setInterval(() => {
+        polls += 1;
+        void loadSession(id).then((next) => {
+          if (!next || sessionRef.current !== id) return;
+          const replies = (next.messages ?? []).filter((message) => message.role === "assistant");
+          if (replies.length <= repliesBefore) {
+            if (polls < 40) return;
+            if (pollRef.current != null) window.clearInterval(pollRef.current);
+            pollRef.current = null;
+            setBusy(false);
+            setBanner("The reply is taking too long. Send it again.");
+            return;
+          }
+          const reply = replies[replies.length - 1]?.content ?? "";
+          if (!reply) return;
+          if (pollRef.current != null) window.clearInterval(pollRef.current);
+          pollRef.current = null;
+          savedRepliesRef.current = replies.length;
+          acceptStreamRef.current = false;
+          setSession(next);
+          setMessages((current) => updateAssistant(current, (message) => {
+            const replay = message.content.length > 0 && !reply.startsWith(message.content);
+            if (!message.content && voiceOnRef.current && !muteRef.current) voiceRef.current?.push(reply);
+            return {
+              ...message,
+              content: reply,
+              steps: replay ? [] : message.steps,
+              tools: replay ? [] : message.tools,
+            };
+          }));
+          setBusy(false);
+          setBanner(null);
+        }).catch(() => undefined);
+      }, 700);
     } catch {
+      if (pollRef.current != null) window.clearInterval(pollRef.current);
+      pollRef.current = null;
       setBusy(false);
       setMessages((current) => updateAssistant(current, (message) => ({
         ...message,
