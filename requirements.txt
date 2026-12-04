@@ -1,1 +1,10 @@
--r api/requirements.txt
+# Root copy so Railway Railpack detects this repo as Python.
+# Keep these versions in sync with api/requirements.txt.
+fastapi>=0.165.0
+uvicorn>=0.55.0
+python-dotenv>=1.2.4
+openai>=3.62.2
+psycopg[binary]>=3.3.9
+pgvector>=0.5.1
+tiktoken>=0.14.0
+langgraph>=1.2.25
