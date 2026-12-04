@@ -1,0 +1,2 @@
+# corpus/: support-policy markdown with YAML frontmatter (title, tier, area, source_url).
+# The running agent reads the pgvector index built from these files, not this directory live.

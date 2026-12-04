@@ -1,0 +1,9 @@
+# api/: packages the FastAPI host, the retrieval path, and the turn graph import.
+fastapi>=0.165.0
+uvicorn>=0.55.0
+python-dotenv>=1.2.4
+openai>=3.62.2
+psycopg[binary]>=3.3.9
+pgvector>=0.5.1
+tiktoken>=0.14.0
+langgraph>=1.2.25
